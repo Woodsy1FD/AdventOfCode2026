@@ -1,11 +1,16 @@
+use std::collections::HashMap;
 use std::fs::read_to_string;
 
-fn tally(arr: &mut [usize], max_value: usize) -> Vec<usize> {
-    let mut count = vec![0; max_value + 1];
+// improved to use a hashmap, so i dont get random allocations of 0
+fn tally(arr: &mut [usize]) -> HashMap<usize, usize> {
+    let mut count = HashMap::new();
 
     // Count the occurrences of each value
+    // like foreach, but the & pattern derefs as it loops, so num is usize not &usize
     for &num in arr.iter() {
-        count[num] += 1;
+        // *dereferences, and or_insert is fancy af
+        // entry().or_insert() ≈ TryGetValue + set in one step; returns &mut to the slot
+        *count.entry(num).or_insert(0) += 1;
     }
     count
 }
@@ -13,26 +18,29 @@ fn tally(arr: &mut [usize], max_value: usize) -> Vec<usize> {
 fn main() {
     // PART 1
     // Theres probably a better way to do this, this seems dumb
-    // Rust always returns things as results, which is why you end up unwrapping (this is not prod behaviour because it can panic if its illegal)
+    // things that can fail return Result (≈ exceptions), things that might be missing return Option (≈ nullable)
+    // unwrap ≈ .Value on a nullable: get the value or crash. Not prod behaviour; see the ? operator
     let input = read_to_string("src/input").unwrap();
 
     // convert the string to numbers as a Vec (re: List<int>)
+    // let mut: immutable by default, the opposite of C#
+    // map + collect ≈ Select + ToList; lazy like LINQ, and collect builds whatever type is annotated
     let mut numbers: Vec<usize> = input.lines().map(|line| line.parse().unwrap()).collect();
-    let max = *numbers.iter().max().unwrap();
     // count occurrences
-    let counts = tally(&mut numbers, max);
+    let counts = tally(&mut numbers);
 
     // get top 3 counts
-    let mut by_freq: Vec<(usize, usize)> = counts.iter().copied().enumerate().collect();
+    // closure ≈ lambda; a HashMap item is (&K, &V), its KeyValuePair. (a, b) is a tuple, [a, b] an array
+    let mut by_freq: Vec<(usize, usize)> = counts.iter().map(|a| (*a.0, *a.1)).collect();
+    // ≈ List.Sort(Comparison<T>), in place; b before a makes it descending
     by_freq.sort_by(|a, b| b.1.cmp(&a.1));
+    // ≈ C# 8 ranges, and the result is a borrowed view like Span<T>. No ^3, hence len() - 3 below
     let top3 = &by_freq[..3];
     // multiply val of top 3
     println!("{}", top3[0].0 * top3[1].0 * top3[2].0);
     // END PART 1
 
     // PART 2
-    // For some ungodly reason, the sequence has 1000 records... so dumb, so i gotta drop any 0 answers
-    by_freq.retain(|&(_, count)| count > 0);
     // lol forgot how to slice
     let bot3 = &by_freq[by_freq.len() - 3..];
     // woo i know how to do this now
